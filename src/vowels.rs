@@ -1,5 +1,5 @@
 use crate::parser::{is_final_cons, is_tone, Edge, EdgeKind};
-use crate::tone::derive_tone;
+use crate::tone::{derive_tone, single_class};
 
 pub fn scan_marks(chars: &[char], mut i: usize, limit: usize, strict: bool, ul: &mut Option<char>, tone: &mut Option<char>, nik: &mut bool) -> usize {
     while i < limit {
@@ -25,8 +25,12 @@ pub fn match_rhyme(chars: &[char], pos: usize, onset: &[char], lead: Option<char
     let mut nik = false;
     let i = scan_marks(chars, c_end, limit, strict, &mut ul, &mut tone, &mut nik);
 
-    let mut push = |end: usize, v_note: &'static str, short: bool, live: bool, coda: Option<char>, t: Option<char>| {
+    let mut push = |mut end: usize, v_note: &'static str, short: bool, live: bool, coda: Option<char>, t: Option<char>| {
         if end <= limit {
+            // Absorb trailing silenced consonant + karan (e.g. ລິງກ໌)
+            if end + 1 < limit && single_class(chars[end]).is_some() && chars[end + 1] == '໌' {
+                end += 2;
+            }
             let text: String = chars[pos..end].iter().collect();
             let syl = derive_tone(text, onset, v_note, short, live, coda, t);
             out.push(Edge { start: pos, end, kind: EdgeKind::Valid(syl) });
@@ -99,6 +103,9 @@ pub fn match_rhyme(chars: &[char], pos: usize, onset: &[char], lead: Option<char
         if j < limit && is_final_cons(chars[j]) {
             push(j + 1, if warn { "-າ + Coda (⚠️ tone after າ)" } else { "-າ + Coda (Long)" }, false, false, Some(chars[j]), t2);
         }
+    } else if ul == Some('ື') && i < limit && chars[i] == 'ອ' {
+        push(i + 1, "-ືອ (Open Long /ʉa/)", false, true, None, tone);
+        if i + 1 < limit && is_final_cons(chars[i + 1]) { push(i + 2, "-ືອ + Coda (Long /ʉa/)", false, false, Some(chars[i + 1]), tone); }
     } else if ul.is_none() && i + 1 < limit && chars[i] == 'ອ' && is_final_cons(chars[i + 1]) {
         push(i + 2, "-ອ- + Coda (Long /ɔɔ/)", false, false, Some(chars[i + 1]), tone);
     } else if ul.is_none() && i + 1 < limit && chars[i] == 'ຽ' && is_final_cons(chars[i + 1]) {

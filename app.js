@@ -64,10 +64,10 @@ function renderLegend() {
 }
 
 function initFonts() {
-  const candidates = new Array("Noto Sans Lao", "Phetsarath OT", "Saysettha OT", "Lao MN", "Lao Sangam MN", "Noto Serif Lao", "DokChampa", "Leelawadee UI", "sans-serif");
+  const fonts = new Array("Lao Sangam MN", "Lao MN", "Arial Unicode MS", "sans-serif", "serif");
   const sel = document.getElementById('fontSel');
   sel.innerHTML = '';
-  candidates.filter(f => f === "sans-serif" || document.fonts.check(`24px "${f}"`)).forEach(f => {
+  fonts.forEach(f => {
     const opt = document.createElement('option'); opt.value = f; opt.textContent = `Font: ${f}`; sel.appendChild(opt);
   });
   sel.onchange = () => { document.querySelectorAll('.stream, textarea').forEach(el => el.style.fontFamily = `"${sel.value}", sans-serif`); };
