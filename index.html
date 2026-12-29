@@ -3,97 +3,48 @@
 <head>
 <meta charset="utf-8">
 <title>Phayang — Lao Syllable & Tone DAG Debugger</title>
-<style>
-  body { font-family: system-ui, sans-serif; max-width: 900px; margin: 20px auto; padding: 0 16px; background: #181a1f; color: #e6e8ee; }
-  textarea { width: 100%; height: 90px; font-size: 22px; padding: 10px; background: #22252c; color: #fff; border: 1px solid #3c4252; border-radius: 6px; }
-  .bar { display: flex; gap: 8px; margin: 10px 0; flex-wrap: wrap; align-items: center; }
-  button { background: #2f3542; color: #fff; border: 1px solid #4b5263; padding: 6px 12px; border-radius: 5px; cursor: pointer; }
-  button:hover { background: #3e4556; }
-  .stream { font-size: 30px; line-height: 2.6; background: #22252c; padding: 18px; border-radius: 8px; border: 1px solid #3c4252; }
-  ruby.syl { padding: 2px 5px; margin: 0 2px; border-radius: 4px; cursor: pointer; border-bottom: 3px solid; }
-  ruby.c-high { border-color: #61afef; background: rgba(97,175,239,0.1); }
-  ruby.c-mid  { border-color: #98c379; background: rgba(152,195,121,0.1); }
-  ruby.c-low  { border-color: #e5c07b; background: rgba(229,192,123,0.1); }
-  rt { font-size: 12px; color: #abb2bf; font-family: monospace; }
-  .fork { display: inline-flex; gap: 6px; border: 1px dashed #e06c75; padding: 2px 6px; border-radius: 6px; background: rgba(224,108,117,0.08); vertical-align: middle; }
-  .branch { border-right: 1px solid #4b5263; padding-right: 6px; }
-  .branch:last-child { border-right: none; padding-right: 0; }
-  .broken { background: rgba(224,108,117,0.22); border-bottom: 2px wavy #e06c75; padding: 2px 5px; border-radius: 4px; }
-  .broken small { font-size: 11px; display: inline-block; margin-left: 4px; color: #e06c75; font-family: monospace; }
-  .nonlao { color: #7f848e; white-space: pre-wrap; }
-  .unparsed { color: #5c6370; opacity: 0.6; }
-  .meta { font-size: 13px; color: #9da5b4; margin-bottom: 6px; font-family: monospace; }
-  #inspector { margin-top: 16px; background: #22252c; border: 1px solid #3c4252; border-radius: 8px; padding: 14px; }
-  .step-row { padding: 6px 8px; border-left: 3px solid #61afef; margin: 6px 0; background: #282c34; font-family: monospace; font-size: 13px; }
-</style>
+<link rel="stylesheet" href="style.css">
 </head>
-<body>
-<h2>ພະຍາງ (Phayang) — Ambiguity-Aware Lao Chunker & Tone Debugger</h2>
-<textarea id="src">ສະບາຍດີ ແຫລະ ຫມາ ໝາ ກຳ ກໍາ ກາໍ ສປປ ລາວ 2026</textarea>
+<body class="mode-tone">
+<h2>ພະຍາງ (Phayang) — Lao Syllable & Tone DAG Debugger</h2>
+<textarea id="src">ເບິ່ງທັງໝົດ
+ປຶ້ມເລື່ອງໃໝ່ເພື່ອຕ້ອນຮັບປີໃໝ່!
+ເຂົ້າມາອ່ານ ແລະ ຮຽນຮູ້ນຳພວກເຮົາເລີຍ!</textarea>
 <div class="bar">
-  <button id="btnAll">Run Full Stream</button>
-  <button id="btnStep0">Reset Chunker (Char 0)</button>
-  <button id="btnPrev">◀ Prev Char</button>
-  <button id="btnNext">Next Char ▶</button>
+  <button id="btnAll">Run Full</button>
+  <button id="btnMelody">▶ Play Melody</button>
+  <button id="btnStep0">Step 1</button>
+  <button id="btnPrev">◀ Prev</button>
+  <button id="btnNext">Next ▶</button>
+  <select id="strictMode">
+    <option value="0">Order: Lenient (swapped marks OK)</option>
+    <option value="1">Order: Super-Strict (canonical only)</option>
+  </select>
+  <select id="colorMode">
+    <option value="mode-tone">Color: Derived Tone (🔊 click key)</option>
+    <option value="mode-class">Color: Consonant Class (H/M/L)</option>
+    <option value="mode-ld">Color: Live vs Dead</option>
+    <option value="mode-len">Color: Vowel Length</option>
+  </select>
+  <select id="fontSel"></select>
+  <label style="font-size:13px"><input type="checkbox" id="chkAudio" checked> 🔊 Audio</label>
 </div>
+<div class="bar" style="font-size:12px;color:#abb2bf">
+  <label>Pitch +<span id="lblPitch">45</span>Hz <input type="range" id="sldPitch" min="-40" max="120" value="45"></label>
+  <label>Length <span id="lblDur">0.38</span>s <input type="range" id="sldDur" min="0.15" max="0.80" step="0.01" value="0.38"></label>
+  <label>Gap <span id="lblGap">1.4</span>× <input type="range" id="sldGap" min="1.0" max="2.5" step="0.1" value="1.4"></label>
+</div>
+<div id="legend"></div>
 <div id="out"></div>
 <div id="inspector">
   <div class="bar">
-    <strong>Tone Rule Stepper</strong> (click any parsed syllable above):
+    <strong>Tone Rule Stepper</strong> (click syllable):
     <button id="btnRuleStep">Next Rule ▸</button>
-    <button id="btnRuleAll">Show All Rules</button>
+    <button id="btnRuleAll">All Rules</button>
   </div>
-  <div id="ruleList">Click a syllable to inspect its tone derivation step by step.</div>
+  <div id="ruleList">Click a syllable to inspect rules & hear pitch contour.</div>
 </div>
-
 <script src="wasm_bundle.js"></script>
-<script>
-let wasm, stepLimit = 0, activeSteps = [], shownRules = 0;
-
-function runParse() {
-  if (!wasm) return;
-  const text = document.getElementById('src').value;
-  const enc = new TextEncoder().encode(text);
-  const ptr = wasm.alloc(enc.length);
-  new Uint8Array(wasm.memory.buffer, ptr, enc.length).set(enc);
-  const outLen = wasm.parse_html(ptr, enc.length, stepLimit);
-  const outPtr = wasm.out_ptr();
-  const html = new TextDecoder().decode(new Uint8Array(wasm.memory.buffer, outPtr, outLen));
-  document.getElementById('out').innerHTML = html;
-}
-
-function renderRules() {
-  const box = document.getElementById('ruleList');
-  if (!activeSteps.length) return;
-  box.innerHTML = activeSteps.slice(0, shownRules).map(s => {
-    const [rule, detail, state] = s.split('|');
-    return `<div class="step-row"><b>${rule}</b>: ${detail} → <b>[${state}]</b></div>`;
-  }).join('');
-}
-
-document.getElementById('out').addEventListener('click', e => {
-  const syl = e.target.closest('ruby.syl');
-  if (!syl) return;
-  activeSteps = syl.dataset.steps.split(';;');
-  shownRules = 1;
-  renderRules();
-});
-
-document.getElementById('btnAll').onclick = () => { stepLimit = 0; runParse(); };
-document.getElementById('btnStep0').onclick = () => { stepLimit = 1; runParse(); };
-document.getElementById('btnNext').onclick = () => { stepLimit = (stepLimit === 0 ? 1 : stepLimit + 1); runParse(); };
-document.getElementById('btnPrev').onclick = () => { if (stepLimit > 1) { stepLimit--; runParse(); } };
-document.getElementById('btnRuleStep').onclick = () => { if (shownRules < activeSteps.length) { shownRules++; renderRules(); } };
-document.getElementById('btnRuleAll').onclick = () => { shownRules = activeSteps.length; renderRules(); };
-document.getElementById('src').addEventListener('input', () => { stepLimit = 0; runParse(); });
-
-(async () => {
-  const bin = Uint8Array.from(atob(window.WASM_B64), c => c.charCodeAt(0));
-  const { instance } = await WebAssembly.instantiate(bin);
-  wasm = instance.exports;
-  runParse();
-})();
-</script>
+<script src="app.js"></script>
 </body>
 </html>
-
