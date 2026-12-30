@@ -30,9 +30,4 @@
    ./build.sh
    ```
 
-2. **Serve the directory locally** (browsers block WASM module loading over `file://`):
-   ```sh
-   python3 -m http.server 8000
-   ```
-
-3. Open `index.html` in your browser.
+2. Open `index.html` in your browser.
